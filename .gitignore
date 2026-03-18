@@ -1,0 +1,23 @@
+node_modules/
+build/
+dist/
+data/
+uploads/
+*.log
+
+# Secrets
+.env
+.env.local
+.env.production
+
+# Docker volumes
+n8n/data/
+searxng/data/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

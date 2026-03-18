@@ -1,0 +1,59 @@
+{
+  "name": "FreshWater Health Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 5 }]
+        }
+      },
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://backend:5000/api/health",
+        "options": { "timeout": 10000 }
+      },
+      "name": "Check Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://backend:5000/api/tools/health",
+        "options": { "timeout": 10000 }
+      },
+      "name": "Check Tools",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [470, 500]
+    },
+    {
+      "parameters": {
+        "url": "http://backend:5000/api/webhook/pool",
+        "options": { "timeout": 5000 }
+      },
+      "name": "Check Pool",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [470, 700]
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          { "node": "Check Health", "type": "main", "index": 0 },
+          { "node": "Check Tools", "type": "main", "index": 0 },
+          { "node": "Check Pool", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "tags": [{ "name": "monitoring" }]
+}

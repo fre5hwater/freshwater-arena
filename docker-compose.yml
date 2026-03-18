@@ -1,0 +1,147 @@
+services:
+  # Ollama Instance 1 - Primary inference server
+  ollama:
+    image: ollama/ollama:latest
+    container_name: arena-ollama
+    volumes:
+      - ollama-data:/root/.ollama
+    networks:
+      - arena-net
+    restart: unless-stopped
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+      - OLLAMA_NUM_PARALLEL=4
+      - OLLAMA_KEEP_ALIVE=-1
+      - OLLAMA_MAX_LOADED_MODELS=2
+    mem_limit: 6g
+
+  # Ollama Instance 2 - Spare (activate with: docker compose --profile spare up ollama2)
+  ollama2:
+    image: ollama/ollama:latest
+    container_name: arena-ollama2
+    volumes:
+      - ollama2-data:/root/.ollama
+    networks:
+      - arena-net
+    restart: unless-stopped
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+      - OLLAMA_NUM_PARALLEL=2
+      - OLLAMA_KEEP_ALIVE=-1
+      - OLLAMA_MAX_LOADED_MODELS=2
+    mem_limit: 6g
+    profiles:
+      - spare
+
+  # SearXNG - Self-hosted search (free, unlimited)
+  searxng:
+    image: searxng/searxng:latest
+    container_name: arena-searxng
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    ports:
+      - "${SEARXNG_PORT:-8082}:8080"
+    networks:
+      - arena-net
+    restart: unless-stopped
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:${SEARXNG_PORT:-8082}/
+    mem_limit: 512m
+
+  # n8n - Workflow automation (free, self-hosted)
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: arena-n8n
+    ports:
+      - "${N8N_PORT:-5680}:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+    networks:
+      - arena-net
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD:-changeme}
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_FUNCTION_ALLOW_EXTERNAL=*
+    restart: unless-stopped
+    mem_limit: 1g
+
+  # Backend API - Competition engine + agent orchestration
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: arena-backend
+    ports:
+      - "${API_PORT:-5600}:5000"
+    volumes:
+      - arena-db:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - arena-net
+    environment:
+      - OLLAMA_URL=http://ollama:11434
+      - OLLAMA_URLS=http://ollama:11434
+      - SEARXNG_URL=http://searxng:8080
+      - N8N_URL=http://n8n:5678
+      - DEFAULT_MODEL=${OLLAMA_DEFAULT_MODEL:-qwen2.5:1.5b}
+      - AUTO_PULL_MODEL=${AUTO_PULL_MODEL:-true}
+      - AUTONOMOUS_INTERVAL=${AUTONOMOUS_INTERVAL_SECONDS:-600}
+      - COMPETITION_AGENTS=${COMPETITION_AGENTS:-Ollama,Llama2,GPT4All}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_ALLOWED_CHATS=${TELEGRAM_ALLOWED_CHATS:-}
+      - PISTON_URL=http://piston:2000
+      - T2V_URL=http://t2v-processor:5001
+    depends_on:
+      - ollama
+      - searxng
+      - piston
+    restart: unless-stopped
+    mem_limit: 1g
+
+
+  # Piston - Code execution sandbox
+  piston:
+    image: ghcr.io/engineer-man/piston:latest
+    container_name: arena-piston
+    networks:
+      - arena-net
+    restart: unless-stopped
+    mem_limit: 512m
+    privileged: true
+    tmpfs:
+      - /piston/jobs:exec,size=64m
+      - /tmp:exec,size=64m
+
+
+  # Frontend - React dashboard
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: arena-frontend
+    ports:
+      - "${UI_PORT:-3100}:80"
+    networks:
+      - arena-net
+    depends_on:
+      - backend
+    restart: unless-stopped
+    mem_limit: 256m
+
+volumes:
+  ollama-data:
+    driver: local
+  ollama2-data:
+    driver: local
+  n8n-data:
+    driver: local
+  arena-db:
+    driver: local
+
+networks:
+  arena-net:
+    driver: bridge

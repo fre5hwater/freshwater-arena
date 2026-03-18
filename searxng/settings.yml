@@ -1,0 +1,34 @@
+# SearXNG settings.yml
+use_default_settings: true
+server:
+  secret_key: "freshwater-arena-searxng-key-2026"
+  limiter: false
+  public_instance: false
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json
+engines:
+  - name: google
+    engine: google
+    use_mobile_ui: false
+    use_cache: true
+    disabled: false
+  - name: duckduckgo
+    engine: duckduckgo
+    disabled: false
+  - name: brave
+    engine: brave
+    disabled: false
+  - name: wikipedia
+    engine: wikipedia
+    disabled: false
+  - name: arxiv
+    engine: arxiv
+    disabled: false
+doi_resolvers:
+  oadoi.org: "https://oadoi.org/"
+  doi.org: "https://doi.org/"
+default_doi_resolver: "oadoi.org"

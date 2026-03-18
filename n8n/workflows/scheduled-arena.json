@@ -1,0 +1,53 @@
+{
+  "name": "FreshWater Scheduled Arena",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 2 }]
+        }
+      },
+      "name": "Every 2 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prompts = [\n  'What is the most impactful technology trend of the decade?',\n  'Explain the pros and cons of remote work vs office work.',\n  'What are the biggest challenges facing AI safety?',\n  'Compare renewable energy sources: solar vs wind vs nuclear.',\n  'What skills will be most valuable in the next 10 years?',\n  'Explain blockchain beyond cryptocurrency.',\n  'What is the future of space exploration?',\n  'How can cities become more sustainable?',\n  'What are the ethical implications of genetic engineering?',\n  'Compare different approaches to universal basic income.',\n];\nconst prompt = prompts[Math.floor(Math.random() * prompts.length)];\nreturn [{ json: { prompt } }];"
+      },
+      "name": "Pick Random Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:5000/api/webhook/trigger",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "prompt", "value": "={{ $json.prompt }}" },
+            { "name": "source", "value": "n8n-scheduled" }
+          ]
+        },
+        "options": { "timeout": 15000 }
+      },
+      "name": "Trigger Arena Round",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [690, 300]
+    }
+  ],
+  "connections": {
+    "Every 2 Hours": {
+      "main": [[{ "node": "Pick Random Prompt", "type": "main", "index": 0 }]]
+    },
+    "Pick Random Prompt": {
+      "main": [[{ "node": "Trigger Arena Round", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "tags": [{ "name": "automation" }]
+}

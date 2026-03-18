@@ -1,0 +1,45 @@
+{
+  "name": "FreshWater Token Budget Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 30 }]
+        }
+      },
+      "name": "Every 30 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://backend:5000/api/webhook/governance",
+        "options": { "timeout": 5000 }
+      },
+      "name": "Get Budget Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const agents = $input.first().json.agents || [];\nconst alerts = agents.filter(a => {\n  if (!a.daily_budget || a.daily_budget === 0) return false;\n  return (a.tokensToday / a.daily_budget) >= 0.8;\n});\nif (alerts.length === 0) return [];\nreturn alerts.map(a => ({\n  json: {\n    agent: a.agent,\n    usage: a.tokensToday,\n    budget: a.daily_budget,\n    percent: Math.round((a.tokensToday / a.daily_budget) * 100),\n    alert: `${a.agent} at ${Math.round((a.tokensToday / a.daily_budget) * 100)}% of daily budget`\n  }\n}));"
+      },
+      "name": "Check Budgets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [690, 300]
+    }
+  ],
+  "connections": {
+    "Every 30 Minutes": {
+      "main": [[{ "node": "Get Budget Status", "type": "main", "index": 0 }]]
+    },
+    "Get Budget Status": {
+      "main": [[{ "node": "Check Budgets", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "tags": [{ "name": "governance" }]
+}
